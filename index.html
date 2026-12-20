@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenRentKit · Rental tools for India</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5fb;color:#191635;font:16px/1.5 system-ui}main{max-width:840px;margin:auto;padding:6vh 5vw}header{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:750}svg{width:40px}h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.05em;line-height:1.1;margin:42px 0 14px}p,footer{color:#575572}nav{display:flex;gap:7px;flex-wrap:wrap;margin:30px 0 16px}button,input{font:inherit;border:1px solid #dcdbea;border-radius:11px;background:white;color:inherit;padding:11px 14px}button{cursor:pointer;font-weight:600;font-size:15px}button[aria-pressed=true],form button{background:#402a92;color:white}article{background:white;border-radius:22px;padding:clamp(18px,4vw,34px);box-shadow:0 12px 35px #3324760b}h2{margin:0}#fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:18px;margin:22px 0}label{font-size:14px;font-weight:600}input{display:block;width:100%;margin-top:6px;font-size:17px;font-weight:400}output{display:block;background:#efeaff;color:#372583;font-size:21px;font-weight:650;padding:18px;border-radius:12px;margin-top:20px;white-space:pre-line;overflow-wrap:anywhere}output:empty{display:none}footer{margin-top:24px;font-size:14px}a{color:#402a92}@media print{body,article,output{background:white;color:black;box-shadow:none}header,nav,footer,form,h1,p{display:none}output{font-size:17px;line-height:2;font-weight:400;padding:0}}
+</style>
+<main>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#402a92"/><path d="M9 21 20 10 31 21M13 20V30H27V20" stroke="white" stroke-width="3" fill="none"/><circle cx="20" cy="23" r="3" fill="#ffcf48"/></svg>OpenRentKit</header>
+<h1>Work out your rent.</h1>
+<p>Free rental tools for India. Calculations stay in your browser.</p>
+<nav aria-label="Rental tools"></nav>
+<article><h2></h2><p id="note"></p>
+<form autocomplete="off"><div id="fields"></div><button type="submit">Calculate</button></form>
+<output aria-live="polite"></output></article>
+<footer>All amounts in INR · <a href="https://github.com/adssmd/OpenRentKit">Source & feedback</a></footer>
+</main>
+<script src="rent.js"></script>
+<script>
+const q=s=>document.querySelector(s), k=OpenRentKit;
+const money=n=>(n/100).toLocaleString('en-IN',{style:'currency',currency:'INR'});
+const tools=[
+ ['Rent','Partial month rent','Uses actual days in a single calendar month.',['Monthly rent (₹)','Occupied days','Days in month'],['15000','12','30'],(...a)=>'Rent due   '+money(k.rent(...a))],
+ ['Electricity','Electricity bill','Whole meter units at a flat rate. Include any fixed charge below.',['Start reading','End reading','Rate per unit (₹)','Fixed charge (₹)'],['1200','1330','8.50','0'],(...a)=>'Bill total   '+money(k.electricity(...a))],
+ ['Deposit','Security deposit','Enter the total deductions agreed at move-out.',['Deposit held (₹)','Deductions (₹)'],['20000','1500'],(...a)=>{const n=k.deposit(...a);return (n<0?'Shortfall   ':'Refund   ')+money(Math.abs(n))}],
+ ['Split','Share an expense','Any extra paise go to the first people in order.',['Total expense (₹)','People'],['1000','3'],(...a)=>k.split(...a).map((v,i)=>'Person '+(i+1)+'   '+money(v)).join('\n')],
+ ['Receipt','Rent receipt','For payments received. Choose Save as PDF in the print dialog.',['Received from','Received by','Property address','Rental period','Payment date','Amount received (₹)'],[],(from,to,address,period,date,amount)=>{
+ if(!k.paise(amount))throw Error('Enter the amount received.');
+ return ['Received from   '+from,'Received by   '+to,'Property   '+address,'Rental period   '+period,'Payment date   '+date,'Amount paid   '+money(k.paise(amount)),'\nSignature   __________________'].join('\n')}]
+];
+function show(i){
+ const [name,title,note,labels,defaults,run]=tools[i], receipt=name==='Receipt';
+ Array.from(q('nav').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+ q('h2').textContent=title;q('#note').textContent=note;q('form button').textContent=receipt?'Print / Save PDF':'Calculate';
+ q('#fields').replaceChildren();q('output').textContent='';
+ labels.forEach((text,j)=>{
+ const l=document.createElement('label'),input=document.createElement('input');
+ l.textContent=text;input.required=true;input.maxLength=160;input.value=defaults[j]||'';
+ if(text==='Payment date')input.type='date';
+ else if(!receipt||j===5)input.inputMode='decimal';
+ l.append(input);q('#fields').append(l);
+ });
+ q('form').oninput=()=>q('output').textContent='';
+ function calculate(){
+ try{
+ const args=Array.from(document.querySelectorAll('input'),el=>el.value.trim());
+ if(args.includes(''))throw Error('Complete all fields.');
+ q('output').textContent=run(...args);
+ if(receipt)window.print();
+ }catch(e){q('output').textContent=e.message}
+ }
+ q('form').onsubmit=e=>{e.preventDefault();calculate()};
+ if(!receipt)calculate();
+}
+tools.forEach(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);q('nav').append(b)});
+show(0);
+</script>
+</html>
